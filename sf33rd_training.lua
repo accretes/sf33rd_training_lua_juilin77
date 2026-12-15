@@ -965,7 +965,7 @@ function before_frame()
     -- damage-delta math): the round clock has nothing to do with that math, and
     -- suppressing it just let Pattern/Mission Replay get interrupted by a round timeout
     -- even with Infinite Time set to Yes (also found via in-game testing, 2026-10-11).
-    infinite_time = bookmark_savestate_state ~= nil or trials_is_active()
+    infinite_time = bookmark_savestate_state ~= nil or trials_freezes_time()
       or (not training_settings.recording_mission_mode and not pattern_replay_needs_rules_suppression() and training_settings.infinite_time),
     music_volume = training_settings.music_volume,
   }

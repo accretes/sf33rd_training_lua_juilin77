@@ -79,6 +79,21 @@ On the 360, combo trials don't use the replay at all (both players' replay modes
 starts from the round start with both players idle, and the recording is only the demo. So combo
 trials have `start_frame = 0`; only parry trials fast-forward to the 360's handoff point.
 
+## Handicap trials
+Category **Handicap**: a real one-round fight against the game's own CPU, set up from the 360 version's
+handicap table (5 entries in its executable: player, CPU, stage, difficulty, health level). On the arcade game:
+
+- P2 is handed to the CPU by writing 0 to its "human" flag, byte +0x003 of P2's player structure
+  (`0x02069107`). Found by comparing a 1-player arcade game with a 2-player versus match.
+- The CPU difficulty is written into the three copies the game reads during a match, `0x0206AC01`,
+  `0x0206AC31` and `0x0206AC63`, numbered 0-7 like the service menu's 1-8. The 360 uses 6 for "hard"
+  and 7 for "expert".
+- P1's life (out of 160) is set when the round starts: 75%, 50%, 25%, 12%, and 0 for Trial 5's "no
+  life" (as on the 360: Akuma can fight, and the first hit taken knocks him out).
+- Super Arts as on the 360: player I, CPU II. The round timer runs (the other trials freeze it).
+
+Knock the CPU out to clear the trial; being knocked out or a time over fails it.
+
 ## FBNeo demo fixes
 The 360 demos play as recorded, except the trials in `data/sfiii3nr1/trials_demo_fixes.lua`, which
 replaces fields of a trial for FBNeo. Each was matched frame by frame to VesperArcade's 360 trial videos:

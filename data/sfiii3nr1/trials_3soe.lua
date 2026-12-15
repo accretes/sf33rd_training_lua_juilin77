@@ -637,10 +637,13 @@ return {
     },
   },
   handicap = {
-    { id = "handicap_1", number = 1, title = "Handicap Trial 1", player = "ryu", cpu = "ken", health_percent = 75, difficulty = "hard", },
-    { id = "handicap_2", number = 2, title = "Handicap Trial 2", player = "ibuki", cpu = "chunli", health_percent = 50, difficulty = "hard", },
-    { id = "handicap_3", number = 3, title = "Handicap Trial 3", player = "makoto", cpu = "q", health_percent = 25, difficulty = "expert", },
-    { id = "handicap_4", number = 4, title = "Handicap Trial 4", player = "yun", cpu = "alex", health_percent = 12, difficulty = "expert", },
-    { id = "handicap_5", number = 5, title = "Handicap Trial 5", player = "gouki", cpu = "ryu", health_percent = 0, difficulty = "expert", },
+    -- from the 360 table (see TRIALS.md): stage, cpu_difficulty 0-7 (6 hard, 7 expert), life out of 160
+    -- (0 = no life, as the 360: the first hit taken is a knockout).
+    -- Super Arts as the 360 sets them: player I, CPU II.
+    { id = "handicap_1", number = 1, title = "Handicap Trial 1", player = "ryu", player_sa = 1, dummy = "ken", dummy_sa = 2, stage = 2, start_frame = 0, cpu_difficulty = 6, health_percent = 75, life = 120 },
+    { id = "handicap_2", number = 2, title = "Handicap Trial 2", player = "ibuki", player_sa = 1, dummy = "chunli", dummy_sa = 2, stage = 11, start_frame = 0, cpu_difficulty = 6, health_percent = 50, life = 80 },
+    { id = "handicap_3", number = 3, title = "Handicap Trial 3", player = "makoto", player_sa = 1, dummy = "q", dummy_sa = 2, stage = 11, start_frame = 0, cpu_difficulty = 7, health_percent = 25, life = 40 },
+    { id = "handicap_4", number = 4, title = "Handicap Trial 4", player = "yun", player_sa = 1, dummy = "alex", dummy_sa = 2, stage = 3, start_frame = 0, cpu_difficulty = 7, health_percent = 12, life = 19 },
+    { id = "handicap_5", number = 5, title = "Handicap Trial 5", player = "gouki", player_sa = 1, dummy = "ryu", dummy_sa = 2, stage = 2, start_frame = 0, cpu_difficulty = 7, health_percent = 0, life = 0 },
   },
 }

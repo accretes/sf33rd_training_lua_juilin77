@@ -8,6 +8,8 @@
 --   Parry trials: the dummy (P2) plays its recording, the player parries.
 --   Combo trials: the recording is a demo of the combo on P1. It is played once to learn the
 --                 reference (hit count and moves), then the player has to match it.
+--   Handicap trials: a real fight against the game's own CPU, with P1's life cut and the CPU's
+--                 difficulty set as the 360 version does (no recording).
 --
 -- Entry points used by sf33rd_training.lua:
 --   trials_is_active()            a trial owns the game (dummy features are off)
@@ -22,10 +24,10 @@ local trials_refs_path = trials_dir.."/combo_references.json"
 local trials_solutions_path = trials_dir.."/parry_solutions.json"
 
 trials_data = nil
-trials_settings = { category = 1, character = 1, parry_number = 1, combo_number = 1, marathon = false,
+trials_settings = { category = 1, character = 1, parry_number = 1, combo_number = 1, handicap_number = 1, marathon = false,
                     parry_helper = false, hide_description = false, show_solution = true,
                     show_combo = true, show_inputs = false, demo_preview = false }
-trials_category_names = { "Parry", "Combo" }
+trials_category_names = { "Parry", "Combo", "Handicap" }
 trials_character_names = {}      -- display names, combo characters
 local trials_character_keys = {} -- matching character keys
 
@@ -66,7 +68,7 @@ local result_frames = 150
 
 -- state
 local trial = nil             -- the running trial definition
-local trial_kind = nil        -- "parry" | "combo"
+local trial_kind = nil        -- "parry" | "combo" | "handicap"
 local trial_mode = "off"      -- off, select, wrong_chars, demo, playing, settling, result
 local trial_timer = 0
 local trial_state = nil       -- savestate object at frame 0
@@ -109,6 +111,9 @@ local function savestate_path(_t) return string.format("%s/%s.fs", trials_dir, _
 
 local function trial_label(_t, _kind)
   if _kind == "parry" then return parry_labels[_t.name] or _t.title end
+  if _kind == "handicap" then
+    return string.format("%s - %s vs CPU %s", _t.title, trial_display_names[_t.player] or _t.player, trial_display_names[_t.dummy] or _t.dummy)
+  end
   return string.format("%s - %s", trial_display_names[_t.character] or _t.character, _t.title)
 end
 
@@ -215,6 +220,10 @@ function trials_selected()
     trials_settings.parry_number = math.max(1, math.min(trials_settings.parry_number, #trials_data.parry))
     return trials_data.parry[trials_settings.parry_number], "parry"
   end
+  if trials_settings.category == 3 then
+    trials_settings.handicap_number = math.max(1, math.min(trials_settings.handicap_number or 1, #trials_data.handicap))
+    return trials_data.handicap[trials_settings.handicap_number], "handicap"
+  end
   local _char = trials_character_keys[trials_settings.character] or trials_character_keys[1]
   for _, _t in ipairs(trials_data.combo) do
     if _t.character == _char and _t.number == trials_settings.combo_number then return _t, "combo" end
@@ -227,6 +236,8 @@ local function trials_order()
   local _list = {}
   if trials_settings.category == 1 then
     for _i = 1, #trials_data.parry do table.insert(_list, { parry_number = _i }) end
+  elseif trials_settings.category == 3 then
+    for _i = 1, #trials_data.handicap do table.insert(_list, { handicap_number = _i }) end
   else
     for _ci = 1, #trials_character_keys do
       for _n = 1, 5 do table.insert(_list, { character = _ci, combo_number = _n }) end
@@ -239,6 +250,7 @@ local function trials_position()
   local _list = trials_order()
   for _i, _e in ipairs(_list) do
     if (_e.parry_number and _e.parry_number == trials_settings.parry_number)
+      or (_e.handicap_number and _e.handicap_number == trials_settings.handicap_number)
       or (_e.character and _e.character == trials_settings.character and _e.combo_number == trials_settings.combo_number) then
       return _i, _list
     end
@@ -250,6 +262,9 @@ end
 local marathon = nil          -- { cleared, fails, total, finished }
 
 function trials_is_active() return trial_mode ~= "off" end
+
+-- the round clock is frozen during trials, except handicap trials, which are real fights
+function trials_freezes_time() return trial_mode ~= "off" and trial_kind ~= "handicap" end
 
 function trials_owns_character_select() return trial_mode == "select" and loading_setup end
 
@@ -1087,6 +1102,47 @@ end
 
 local menu_was_open_for_save = false
 
+-- ---------------------------------------------------------------- handicap trials
+-- A real fight against the game's CPU, set up as the 360 version does (its handicap table, see TRIALS.md):
+-- P2 is handed to the CPU by clearing its "human" flag, the CPU difficulty is written into the
+-- three copies the game reads during a match, and P1 starts the round with reduced life.
+local HANDICAP = {
+  p2_human = 0x02069107,                                  -- P2 player structure + 0x003: 1 human, 0 CPU
+  difficulty = { 0x0206AC01, 0x0206AC31, 0x0206AC63 },    -- 0-7, as the service menu's 1-8
+  p1_life = 0x02068C6C + 0x9F, p2_life = 0x02069104 + 0x9F,
+  timer = 0x02011377,
+}
+
+local function handicap_life(_addr)
+  local _v = memory.readbyte(_addr)
+  if _v > 0xC0 then return 0 end   -- below zero after the last hit
+  return _v
+end
+
+local function update_handicap(_input)
+  attempt.frame = attempt.frame + 1
+  -- the setup is written over the first frames of the round (the savestate holds a versus match)
+  if attempt.frame <= 8 then
+    memory.writebyte(HANDICAP.p2_human, 0)
+    for _, _a in ipairs(HANDICAP.difficulty) do memory.writebyte(_a, trial.cpu_difficulty or 7) end
+    memory.writebyte(HANDICAP.p1_life, trial.life or 160)
+    return
+  end
+  local _p1, _p2 = handicap_life(HANDICAP.p1_life), handicap_life(HANDICAP.p2_life)
+  attempt.p1_life, attempt.p2_life = _p1, _p2
+  -- a knockout is a hit that takes life to zero; at "no life" (0, as the 360's Trial 5) any hit is one
+  local _knocked_out = (trial.life or 160) == 0 and P1.has_just_been_hit or ((trial.life or 160) > 0 and _p1 == 0)
+  if _p2 == 0 then
+    finish_attempt()
+  elseif _knocked_out then
+    attempt.failed_reason = "You were knocked out"
+    finish_attempt()
+  elseif attempt.frame > 120 and memory.readbyte(HANDICAP.timer) == 0 then
+    attempt.failed_reason = "Time over"
+    finish_attempt()
+  end
+end
+
 function trials_before_frame(_input)
   -- keep the Trials tab options (Marathon, Parry Helper, ...) saved when the menu closes
   if is_menu_open then
@@ -1145,6 +1201,9 @@ function trials_before_frame(_input)
     open_trial = nil
     for _i, _t in ipairs(trials_data.parry) do
       if _t.id == _id then trials_settings.category = 1; trials_settings.parry_number = _i end
+    end
+    for _i, _t in ipairs(trials_data.handicap) do
+      if _t.id == _id then trials_settings.category = 3; trials_settings.handicap_number = _i end
     end
     for _, _t in ipairs(trials_data.combo) do
       if _t.id == _id then
@@ -1240,7 +1299,9 @@ function trials_before_frame(_input)
     return
   end
 
-  if trial_kind == "parry" then update_parry(_input) else update_combo(_input) end
+  if trial_kind == "parry" then update_parry(_input)
+  elseif trial_kind == "handicap" then update_handicap(_input)
+  else update_combo(_input) end
 end
 
 -- ---------------------------------------------------------------- drawing
@@ -1468,6 +1529,10 @@ function trials_draw()
   if trial_kind == "parry" then
     gui.text(_x, _y, string.format("Parries %d   Red %d   Blocks %d/%d   Cleared %d of %d tries",
       attempt.parries, attempt.red_parries, attempt.blocks, trial.allowed_blocks, _p.clears, _p.attempts), c_white)
+  elseif trial_kind == "handicap" then
+    local _life = trial.health_percent > 0 and string.format("%d%% life", trial.health_percent) or "no life"
+    gui.text(_x, _y, string.format("You start with %s   CPU: %s   Cleared %d of %d tries", _life,
+      (trial.cpu_difficulty or 7) >= 7 and "expert" or "hard", _p.clears, _p.attempts), c_white)
   else
     local _ref = combo_refs[trial.id]
     if trial_mode == "demo" then
@@ -1519,6 +1584,8 @@ function trials_menu_entries()
   _character.is_disabled = function() return trials_settings.category ~= 2 end
   local _combo_number = integer_menu_item("Combo", trials_settings, "combo_number", 1, 5, true, 1)
   _combo_number.is_disabled = function() return trials_settings.category ~= 2 end
+  local _handicap_number = integer_menu_item("Handicap Trial", trials_settings, "handicap_number", 1, math.max(1, #trials_data.handicap), true, 1)
+  _handicap_number.is_disabled = function() return trials_settings.category ~= 3 end
 
   local _start = button_menu_item(function()
     local _t, _kind = trials_selected()
@@ -1562,6 +1629,6 @@ function trials_menu_entries()
   local _hide_description = checkbox_menu_item("Hide Description", trials_settings, "hide_description")
   _hide_description.legend = function() return "Yes: don't show the trial's description on screen" end
 
-  return { _category, _parry_number, _character, _combo_number, _marathon, _parry_helper, _show_solution,
+  return { _category, _parry_number, _character, _combo_number, _handicap_number, _marathon, _parry_helper, _show_solution,
            _show_combo, _show_inputs, _demo_preview, _hide_description, _start, _demo, _setup, _stop }
 end
