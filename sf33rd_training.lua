@@ -78,6 +78,7 @@ require("src/control/recording")
 require("src/control/profiles")
 require("src/control/missions")
 require("src/control/pattern_replay")
+require("src/control/trials")
 -- private repo, not shipped with the public one -- load it if present (Peter's own
 -- machine), skip silently otherwise so the script still loads for everyone else
 pcall(dofile, "../replay-pattern-trainer/lua/bookmark_scan.lua")
@@ -964,7 +965,7 @@ function before_frame()
     -- damage-delta math): the round clock has nothing to do with that math, and
     -- suppressing it just let Pattern/Mission Replay get interrupted by a round timeout
     -- even with Infinite Time set to Yes (also found via in-game testing, 2026-10-11).
-    infinite_time = bookmark_savestate_state ~= nil
+    infinite_time = bookmark_savestate_state ~= nil or trials_is_active()
       or (not training_settings.recording_mission_mode and not pattern_replay_needs_rules_suppression() and training_settings.infinite_time),
     music_volume = training_settings.music_volume,
   }
@@ -975,7 +976,7 @@ function before_frame()
   -- pattern_defense_tracking's life-delta damage calc and any mid-pattern SA/meter
   -- spend; positioning-mode patterns get a one-shot full heal instead, in
   -- direct_play_pattern() (pattern_replay.lua), not here
-  if not training_settings.recording_mission_mode and not pattern_replay_active() and not mission_replay_active then
+  if not training_settings.recording_mission_mode and not pattern_replay_active() and not mission_replay_active and not trials_is_active() then
     write_player_vars(player_objects[1])
     write_player_vars(player_objects[2])
   end
@@ -983,7 +984,7 @@ function before_frame()
   -- input
   local _input = joypad.get()
   local _mission_swap = training_settings.mission_replay_on and mission_effective_play_side() == 2
-  if is_in_match and not is_menu_open and (swap_characters or _mission_swap) then
+  if is_in_match and not is_menu_open and (swap_characters or _mission_swap) and not trials_is_active() then
     swap_inputs(_input)
   end
 
@@ -1015,7 +1016,7 @@ function before_frame()
   -- Pattern Replay has no menu entry any more, so nothing can switch it on
   training_settings.pattern_replay_on = false
 
-  if not training_settings.recording_mission_mode and not training_settings.mission_replay_on then
+  if not training_settings.recording_mission_mode and not training_settings.mission_replay_on and not trials_is_active() then
     -- pose
     update_pose(_input, dummy, training_settings.pose)
 
@@ -1052,6 +1053,9 @@ function before_frame()
   if bookmark_savestate_trigger_update then bookmark_savestate_trigger_update() end
   if update_bookmark_savestate_generation then update_bookmark_savestate_generation() end
 
+  -- Trials tab: the trial's recordings override everything above
+  trials_before_frame(_input)
+
   if is_in_match then
     input_history_update(input_history[1], "P1", _input)
     input_history_update(input_history[2], "P2", _input)
@@ -1064,7 +1068,7 @@ function before_frame()
 
   -- character select
   -- character select: skipped only inside a Fightcade replay while Match Recording Mode is on
-  if not (training_settings.recording_mission_mode and is_fightcade_replay) then
+  if not (training_settings.recording_mission_mode and is_fightcade_replay) and not trials_owns_character_select() then
     update_character_select(_input, training_settings.fast_forward_intro)
   end
 
@@ -1130,7 +1134,9 @@ function on_gui()
     end
 
     -- input history
-    if training_settings.display_p1_input_history then input_history_draw(input_history[1], 4, 49, false) end
+    -- (the Trials tab's "Show Inputs" turns on P1's history during trials)
+    local _trial_inputs = trials_shows_inputs and trials_shows_inputs()
+    if training_settings.display_p1_input_history or _trial_inputs then input_history_draw(input_history[1], 4, 49, false) end
     if training_settings.display_p2_input_history then input_history_draw(input_history[2], screen_width - 4, 49, true) end
 
     -- controllers
@@ -1203,6 +1209,10 @@ function on_gui()
 
   if log_enabled then
     log_draw()
+  end
+
+  if not is_menu_open then
+    trials_draw()
   end
 
   if is_in_match then

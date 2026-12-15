@@ -512,6 +512,10 @@ function create_main_menu()
           )),
         }
       },
+      {
+        name = "Trials",
+        entries = trials_menu_entries(),
+      },
     },
     function ()
       save_training_data()

@@ -17,3 +17,7 @@ MODULARIZATION_PLAN.md
 AGENTS.md
 RELEASE.md
 .codex/
+
+# Trials tab: savestates, learned references and check logs made on this machine
+saved/trials/
+__pycache__/

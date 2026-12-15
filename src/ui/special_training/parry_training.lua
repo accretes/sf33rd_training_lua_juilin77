@@ -1,7 +1,10 @@
 -- src/ui/special_training/parry_training.lua
 
 function special_training_parry_draw()
-  if is_in_match and not training_settings.recording_mission_mode and training_settings.special_training_parry_on then
+  -- during a 3SOE trial the Trials tab draws its own compact parry helper instead
+  local _parry_on = training_settings.special_training_parry_on
+  if trials_is_active and trials_is_active() then _parry_on = false end
+  if is_in_match and not training_settings.recording_mission_mode and _parry_on then
 
     local _player = P1
     local _x = 235 --96

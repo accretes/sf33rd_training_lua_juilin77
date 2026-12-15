@@ -1,0 +1,15 @@
+-- FBNeo-only fixes for combo trial demos (see TRIALS.md). The 360 recordings in trials_3soe.lua
+-- are played as recorded, except the trials listed here: their recordings don't land on the
+-- arcade game, so these replace P1's inputs. Same format as trials_3soe.lua: { frames, buttons }.
+return {
+  -- the recording is fine: the meter refill must stop once X.C.O.P.Y. starts (frame ~350). Topping up the
+  -- gauge while the copy is active ends it early. With that, A.X.E. xx X.C.O.P.Y., d+LP, headbutt, d+LP = 4 hits,
+  -- as in the 360 trials video.
+  combo_twelve_5 = { refill_until = 340 },
+  -- matched frame by frame to the 360 trials video: Ken at the right wall, down-back held from the start
+  -- (charge), crouching HP kara-cancelled 1 frame later into EX Slash Elbow (it hits 23 frames after the
+  -- HP, as in the video), linked into Boomerang Raid: 6 hits. 0 or 2 frames later the elbow does not come out.
+  combo_alex_5 = { corner = "right", corner_gap = 160, p1 = { {16,0x006}, {16,0x006}, {16,0x006}, {16,0x006}, {16,0x006}, {16,0x006}, {16,0x006}, {16,0x006}, {16,0x006}, {16,0x006}, {16,0x006}, {16,0x006}, {16,0x006}, {16,0x006}, {16,0x006}, {1,0x046}, {2,0x708}, {2,0x000}, {3,0x004}, {1,0x006}, {2,0x002}, {2,0x00A}, {2,0x048}, {1,0x008}, {2,0x000}, {1,0x004}, {3,0x006}, {2,0x002}, {1,0x00A}, {4,0x048}, {2,0x008} } },
+  -- the last f+MP, HK 5 frames earlier (passes at 4-6; at the recorded time the f+MP whiffs under Ryu)
+  combo_oro_5 = { p1 = { {16,0x000}, {16,0x000}, {16,0x000}, {16,0x000}, {16,0x000}, {16,0x000}, {16,0x000}, {16,0x000}, {16,0x000}, {16,0x000}, {16,0x000}, {16,0x000}, {16,0x000}, {16,0x000}, {16,0x000}, {16,0x000}, {16,0x000}, {4,0x000}, {4,0x008}, {4,0x000}, {16,0x008}, {16,0x008}, {9,0x008}, {2,0x000}, {3,0x020}, {3,0x000}, {1,0x002}, {3,0x00A}, {1,0x008}, {3,0x208}, {3,0x200}, {16,0x000}, {16,0x000}, {16,0x000}, {16,0x000}, {5,0x000}, {3,0x020}, {1,0x000}, {4,0x002}, {2,0x00A}, {2,0x008}, {2,0x208}, {3,0x200}, {16,0x000}, {16,0x000}, {16,0x000}, {16,0x000}, {5,0x000}, {2,0x020}, {2,0x022}, {1,0x002}, {1,0x00A}, {3,0x008}, {2,0x002}, {2,0x006}, {1,0x002}, {1,0x00A}, {2,0x07A}, {2,0x078}, {1,0x028}, {16,0x000}, {13,0x000}, {16,0x004}, {16,0x004}, {14,0x004}, {3,0x404}, {2,0x400}, {16,0x000}, {7,0x000}, {11,0x004}, {2,0x000}, {3,0x008}, {5,0x028}, {1,0x020}, {16,0x000}, {15,0x000}, {2,0x008}, {6,0x028}, {1,0x020}, {12,0x000}, {16,0x004}, {8,0x004}, {1,0x404}, {4,0x400}, {11,0x000}, {16,0x004}, {12,0x004}, {2,0x000}, {2,0x008}, {5,0x028}, {1,0x008}, {15,0x000}, {12,0x004}, {2,0x000}, {2,0x008}, {5,0x028}, {1,0x020}, {9,0x000}, {16,0x004}, {10,0x004}, {1,0x000}, {5,0x400} } },
+}

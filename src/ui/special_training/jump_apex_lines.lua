@@ -770,7 +770,8 @@ function special_training_jump_apex_draw()
         jump_apex_gauge_update(P1, _data)
         jump_apex_draw_gauge(_data)
       end
-    else
+    elseif not (trials_is_active and trials_is_active()) then
+      -- (hidden while a 3SOE trial is running: the trial picks the characters)
       -- P1 can't do this move -- shows whenever master is Yes, even
       -- if Gauge and Line are both No (Peter, 2026-11-30 CENTER-HELP: no
       -- longer gated on "Gauge or Line requested", just on master, since the
