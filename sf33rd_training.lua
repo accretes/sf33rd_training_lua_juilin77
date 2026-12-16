@@ -961,6 +961,9 @@ function before_frame()
   local _write_game_vars_settings =
   {
     freeze = is_menu_open,
+    -- during a takeover the game sets this byte itself (KO and super pauses); forcing it to 0
+    -- would change the recorded match, so it is only written for the menu
+    leave_freeze = scripted_mode_active(),
     -- bookmark savestate resimulation forces the clock frozen regardless of the user's
     -- own Infinite Time setting -- it can run several minutes (as long as the original
     -- raw recording), far past a round's real timer, and a round timeout mid-resimulation

@@ -1163,10 +1163,10 @@ end
 
 -- ## write
 function write_game_vars(_settings)
-  -- freeze game
+  -- freeze game (leave_freeze: the game's own value stays, it uses this byte too)
   if _settings.freeze then
     memory.writebyte(0x0201136F, 0xFF)
-  else
+  elseif not _settings.leave_freeze then
     memory.writebyte(0x0201136F, 0x00)
   end
 
