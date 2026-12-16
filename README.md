@@ -1,6 +1,12 @@
 # 3rd_training_lua
 
-> **This branch (work in progress):** adds a **Takeover** tab. It plays a recorded match (a Match Recording slot, e.g. from a Fightcade replay) and lets you take over either side at any frame. See [docs/takeover.md](docs/takeover.md). Whole Fightcade replays can be logged for it with [replay_logger](replay_logger/README.md). Everything else is Juilin77's training script as on `master`.
+> **This branch (work in progress):** adds a **Takeover** tab for practising situations from real Fightcade matches.
+>
+> 1. **Log a replay:** while you watch a Fightcade replay, [replay_logger](replay_logger/README.md) saves every input of the match. It's a separate script that only reads the game, and a log can be played back offline in plain FBNeo.
+> 2. **Import a stretch:** the Takeover tab turns any stretch of a log into a Match Recording slot (or record a segment directly with Match Recording, Alt+5).
+> 3. **Take over:** play the slot and take over either side at any moment while the other side keeps playing the real match. Coin retries from the same moment, the screen compares your life with the original, and **Save My Take** keeps your version as a new slot.
+>
+> See [docs/takeover.md](docs/takeover.md). Everything else is Juilin77's training script as on `master`.
 
 Training mode for Street Fighter III 3rd Strike (Japan 990512), on Fightcade v2.0.91
 
