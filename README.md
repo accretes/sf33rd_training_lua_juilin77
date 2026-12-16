@@ -1,4 +1,7 @@
 # 3rd_training_lua
+
+> **This branch:** adds a **Trials** tab with the 3rd Strike Online Edition trials: 10 parry trials, 95 combo trials (5 per character) and 5 handicap fights against the CPU. See [TRIALS.md](TRIALS.md). Everything else is Juilin77's training script as on `master`.
+
 Training mode for Street Fighter III 3rd Strike (Japan 990512), on Fightcade v2.0.91
 
 The right version of Fightcade can be downloaded [here](https://www.fightcade.com/)
