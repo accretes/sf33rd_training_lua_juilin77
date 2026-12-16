@@ -78,6 +78,12 @@ require("src/control/recording")
 require("src/control/profiles")
 require("src/control/missions")
 require("src/control/pattern_replay")
+-- Takeover tab: optional, the script runs the same without src/control/takeover.lua
+pcall(require, "src/control/takeover")
+-- a takeover owns the game: training features that write to it stay off
+function scripted_mode_active()
+  return takeover_is_active ~= nil and takeover_is_active()
+end
 -- private repo, not shipped with the public one -- load it if present (Peter's own
 -- machine), skip silently otherwise so the script still loads for everyone else
 pcall(dofile, "../replay-pattern-trainer/lua/bookmark_scan.lua")
@@ -965,7 +971,8 @@ function before_frame()
     -- suppressing it just let Pattern/Mission Replay get interrupted by a round timeout
     -- even with Infinite Time set to Yes (also found via in-game testing, 2026-10-11).
     infinite_time = bookmark_savestate_state ~= nil
-      or (not training_settings.recording_mission_mode and not pattern_replay_needs_rules_suppression() and training_settings.infinite_time),
+      or (not training_settings.recording_mission_mode and not pattern_replay_needs_rules_suppression() and training_settings.infinite_time
+          and not scripted_mode_active()),
     music_volume = training_settings.music_volume,
   }
   write_game_vars(_write_game_vars_settings)
@@ -975,7 +982,7 @@ function before_frame()
   -- pattern_defense_tracking's life-delta damage calc and any mid-pattern SA/meter
   -- spend; positioning-mode patterns get a one-shot full heal instead, in
   -- direct_play_pattern() (pattern_replay.lua), not here
-  if not training_settings.recording_mission_mode and not pattern_replay_active() and not mission_replay_active then
+  if not training_settings.recording_mission_mode and not pattern_replay_active() and not mission_replay_active and not scripted_mode_active() then
     write_player_vars(player_objects[1])
     write_player_vars(player_objects[2])
   end
@@ -983,7 +990,7 @@ function before_frame()
   -- input
   local _input = joypad.get()
   local _mission_swap = training_settings.mission_replay_on and mission_effective_play_side() == 2
-  if is_in_match and not is_menu_open and (swap_characters or _mission_swap) then
+  if is_in_match and not is_menu_open and (swap_characters or _mission_swap) and not scripted_mode_active() then
     swap_inputs(_input)
   end
 
@@ -1015,7 +1022,7 @@ function before_frame()
   -- Pattern Replay has no menu entry any more, so nothing can switch it on
   training_settings.pattern_replay_on = false
 
-  if not training_settings.recording_mission_mode and not training_settings.mission_replay_on then
+  if not training_settings.recording_mission_mode and not training_settings.mission_replay_on and not scripted_mode_active() then
     -- pose
     update_pose(_input, dummy, training_settings.pose)
 
@@ -1036,8 +1043,9 @@ function before_frame()
     update_counter_attack(_input, player, dummy, training_settings.counter_attack_stick, training_settings.counter_attack_button)
   end
 
-  -- recording
-  update_recording(_input)
+  -- recording (not during a takeover: Coin retries there, and its taps would also
+  -- drive the dummy recorder, which can record over the current slot)
+  if not scripted_mode_active() then update_recording(_input) end
   update_mission_recording(_input)
 
   update_superfreeze_sync()
@@ -1045,12 +1053,21 @@ function before_frame()
   process_pending_input_sequence(player_objects[1], _input)
   process_pending_input_sequence(player_objects[2], _input)
 
-  mission_replay_trigger_update()
+  -- Replay Match loads its own savestate, which would fight the takeover's
+  if scripted_mode_active() then
+    mission_replay_trigger = false
+    mission_replay_active = false
+  else
+    mission_replay_trigger_update()
+  end
 
   update_pattern_replay_before_frame()
 
   if bookmark_savestate_trigger_update then bookmark_savestate_trigger_update() end
   if update_bookmark_savestate_generation then update_bookmark_savestate_generation() end
+
+  -- Takeover tab: the recorded match overrides everything above
+  if takeover_before_frame then takeover_before_frame(_input) end
 
   if is_in_match then
     input_history_update(input_history[1], "P1", _input)
@@ -1064,7 +1081,7 @@ function before_frame()
 
   -- character select
   -- character select: skipped only inside a Fightcade replay while Match Recording Mode is on
-  if not (training_settings.recording_mission_mode and is_fightcade_replay) then
+  if not (training_settings.recording_mission_mode and is_fightcade_replay) and not scripted_mode_active() then
     update_character_select(_input, training_settings.fast_forward_intro)
   end
 
@@ -1203,6 +1220,10 @@ function on_gui()
 
   if log_enabled then
     log_draw()
+  end
+
+  if not is_menu_open and takeover_draw then
+    takeover_draw()
   end
 
   if is_in_match then

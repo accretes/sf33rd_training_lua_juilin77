@@ -512,6 +512,8 @@ function create_main_menu()
           )),
         }
       },
+      -- optional tab: only when src/control/takeover.lua is there
+      takeover_menu_entries and { name = "Takeover", entries = takeover_menu_entries() } or nil,
     },
     function ()
       save_training_data()
