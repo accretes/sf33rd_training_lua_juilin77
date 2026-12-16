@@ -728,6 +728,14 @@ function multitab_menu_draw(_menu)
   local _bar_x = _menu.left + 10
   local _bar_y = _menu.top + 6
   local _base_offset = 0
+  -- tab names are 5 characters apart; with many tabs the gap shrinks so the row fits inside the box
+  local _names_width = 0
+  for i = 1, #_menu.content do _names_width = _names_width + #_menu.content[i].name * 4 end
+  local _gap = 20
+  if #_menu.content > 1 then
+    local _room = (_menu.right - 10) - _bar_x - 16 - _names_width
+    _gap = math.max(8, math.min(20, math.floor(_room / (#_menu.content - 1))))
+  end
 
   for i = 1, #_menu.content do
     local _offset = 0
@@ -743,7 +751,7 @@ function multitab_menu_draw(_menu)
       _offset = 8
     end
     gui.text(_bar_x + _offset + _base_offset, _bar_y, _t, _c, text_default_border_color)
-    _base_offset = _base_offset + (#_menu.content[i].name + 5) * 4
+    _base_offset = _base_offset + #_menu.content[i].name * 4 + _gap
   end
 
   local _menu_x = _menu.left + 10
