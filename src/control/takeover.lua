@@ -20,16 +20,25 @@
 -- Save My Take writes your latest try as a new Match Recording slot: the recording up to the takeover
 -- point, then your inputs and the opponent's from there on, in the same format as Match Recording (so
 -- it can be taken over again, replayed with Replay Match, or refined take after take).
+--
+-- Import Replay Log turns a stretch of a whole-replay log (fc_replay_logger, next to this script's
+-- folder) into a slot: it plays the log from its start in turbo and records the stretch the way Match
+-- Recording does, into the Save Take To slot.
 
 local MATCH_DIR = "saved/recording_matches/"
+local LOG_DIR = "../fc_replay_logger/logs/"  -- where fc_replay_logger saves its logs
 local SETTINGS_PATH = "saved/takeover_settings.json"
 local SLOT_COUNT = 10
 local LEAD_IN = 60                -- frames of the recording shown before the takeover point on a retry
 
-takeover_settings = { slot = 1, side = 1, start_frame = 0, take_at = 0, save_slot = 2 }
+takeover_settings = { slot = 1, side = 1, start_frame = 0, take_at = 0, save_slot = 2, import_from = 0, import_to = 0 }
 takeover_slot_names = {}
 
 local tk = nil                    -- the running takeover
+-- savestate loads asked for during a frame (Coin, closing the menu, the developer hook) run between frames,
+-- from takeover_draw, like the menu's own: loaded inside a frame, that frame's game state is already read,
+-- and the first recorded frame would be played one frame late
+local pending_load = nil
 
 local BUTTON_KEYS = { up = "Up", down = "Down", LP = "Weak Punch", MP = "Medium Punch", HP = "Strong Punch",
                       LK = "Weak Kick", MK = "Medium Kick", HK = "Strong Kick" }
@@ -47,6 +56,20 @@ local function file_exists(_path)
   if _f then _f:close() return true end
   return false
 end
+
+local c_white, c_yellow, c_green, c_red, c_grey = 0xFFFFFFFF, 0xFFE040FF, 0x40FF40FF, 0xFF4040FF, 0xB0B0B0FF
+
+local function first_line(_path)
+  local _f = io.open(_path, "r")
+  if not _f then return nil end
+  local _l = _f:read("*l")
+  _f:close()
+  _l = _l and _l:match("^%s*(.-)%s*$")
+  return _l ~= "" and _l or nil
+end
+
+-- Developer hook: saved/takeover_import holding "from_s to_s slot" imports the latest log that way
+local import_hook_wait = 150
 
 local function refresh_slot_names()
   for _n = 1, SLOT_COUNT do
@@ -201,10 +224,24 @@ function takeover_before_frame(_input)
       takeover_settings.slot, takeover_settings.side = _n[1] or 1, _n[2] or 1
       takeover_settings.start_frame, takeover_settings.take_at = _n[3] or 0, _n[4] or 0
       print("Takeover: opening " .. _line)
-      takeover_start()
+      pending_load = takeover_start
+    end
+  end
+  if import_hook_wait > 0 then
+    import_hook_wait = import_hook_wait - 1
+    if import_hook_wait == 0 and file_exists("saved/takeover_import") then
+      local _line = first_line("saved/takeover_import") or ""
+      os.remove("saved/takeover_import")
+      local _n = {}
+      for _v in _line:gmatch("%d+") do _n[#_n + 1] = tonumber(_v) end
+      takeover_settings.import_from, takeover_settings.import_to = _n[1] or 0, _n[2] or 0
+      if _n[3] then takeover_settings.save_slot = _n[3] end
+      print("Takeover: importing " .. _line)
+      takeover_import_log()
     end
   end
   if tk == nil then return end
+  if tk.mode == "import" then import_frame(_input) return end
   tk.timer = tk.timer + 1
   -- Developer hook: saved/takeover_save holding a slot number saves the current take there
   if tk.timer % 30 == 0 and file_exists("saved/takeover_save") then
@@ -218,8 +255,10 @@ function takeover_before_frame(_input)
 
   -- the training menu freezes the game; go back to the takeover point when it closes
   if is_menu_open then tk.menu_open = true return end
-  if tk.menu_open then tk.menu_open = false retry() return end
-  if P1.input and P1.input.pressed and P1.input.pressed.coin and tk.mode ~= "seek" then retry() return end
+  if tk.menu_open then tk.menu_open = false pending_load = retry return end
+  if P1.input and P1.input.pressed and P1.input.pressed.coin and tk.mode ~= "seek" then pending_load = retry return end
+  -- Coin and Start belong to the takeover (they are read from the controller): keep them from the game
+  for _, _k in ipairs({ "P1 Coin", "P1 Start", "P2 Coin", "P2 Start" }) do _input[_k] = false end
 
   local _you = player_objects[tk.side]
   local _other = player_objects[3 - tk.side]
@@ -346,8 +385,137 @@ function takeover_save_take()
   save_settings()
 end
 
+-- ---------------------------------------------------------------- importing a replay log
+-- Log format: see fc_replay_logger/replay_logger.lua. One hex mask per frame (bit n = key n+1 of the
+-- "keys" line), run-length coded as "<mask>*<count>", plus "c <frame> <checksum>" sync checks.
+import_message, import_message_timer, import_message_color = nil, 0, 0xFFFFFFFF
+
+local function show_import_message(_text, _color)
+  import_message, import_message_timer, import_message_color = _text, 300, _color
+  print("Takeover: " .. _text)
+end
+
+-- logs/play.txt (if there) or logs/latest.txt names the log to use, as in replay_player.lua
+function latest_log_name()
+  return first_line(LOG_DIR .. "play.txt") or first_line(LOG_DIR .. "latest.txt")
+end
+
+local function read_log(_name)
+  local _f = io.open(LOG_DIR .. _name .. ".txt", "r")
+  if not _f then return nil end
+  local _log = { name = _name, keys = {}, frames = {}, checks = {} }
+  if not (_f:read("*l") or ""):match("^fcreplaylog 1") then _f:close() return nil end
+  for _raw in _f:lines() do
+    local _line = _raw:gsub("\r$", "")
+    local _mask, _count = _line:match("^(%x+)%*(%d+)$")
+    if not _mask then _mask = _line:match("^(%x+)$") _count = 1 end
+    if _mask then
+      for _ = 1, tonumber(_count) do _log.frames[#_log.frames + 1] = _mask end
+    elseif _line:match("^c ") then
+      local _at, _sum = _line:match("^c (%d+) (%x+)$")
+      if _at then _log.checks[tonumber(_at)] = _sum end
+    elseif _line:match("^rom ") then
+      _log.rom = _line:sub(5)
+    elseif _line:match("^keys ") then
+      for _k in (_line:sub(6) .. "|"):gmatch("(.-)|") do _log.keys[#_log.keys + 1] = _k end
+    end
+  end
+  _f:close()
+  return _log
+end
+
+-- the same checksum the logger writes: both player structures
+local function log_checksum()
+  local _sum = 0
+  for _, _base in ipairs({ 0x02068C6C, 0x02069104 }) do
+    for _i = 0, 0x1FF, 4 do _sum = (_sum + memory.readdword(_base + _i)) % 4294967296 end
+  end
+  return string.format("%04x%04x", math.floor(_sum / 65536), _sum % 65536)
+end
+
+-- the log's P1/P2 keys for frame _i, written into _input
+local function apply_log_frame(_input, _log, _i)
+  local _mask = _log.frames[_i]
+  local _len = #_mask
+  for _k, _key in ipairs(_log.keys) do
+    if _key:match("^P[12] ") then
+      local _d = _len - math.floor((_k - 1) / 4)
+      local _n = _d >= 1 and tonumber(_mask:sub(_d, _d), 16) or 0
+      _input[_key] = math.floor(_n / 2 ^ ((_k - 1) % 4)) % 2 == 1
+    end
+  end
+end
+
+function takeover_import_log()
+  local _name = latest_log_name()
+  if not _name then show_import_message("No replay log found in " .. LOG_DIR, c_red) return end
+  local _log = read_log(_name)
+  if not _log or #_log.frames == 0 then show_import_message("Can't read the log " .. _name, c_red) return end
+  if _log.rom and _log.rom ~= rom_name then show_import_message("That log is for " .. _log.rom, c_red) return end
+  if not file_exists(LOG_DIR .. _name .. ".fs") then show_import_message("The log's savestate is missing", c_red) return end
+  local _total = #_log.frames
+  -- from frame 1 at the earliest: the frame the savestate is loaded on uses this frame's (older) game state
+  local _from = math.max(1, math.min(takeover_settings.import_from * 60, _total - 1))
+  local _to = takeover_settings.import_to > 0 and math.min(takeover_settings.import_to * 60, _total) or _total
+  if _to <= _from then show_import_message("Import To must be after Import From", c_red) return end
+  tk = { mode = "import", log = _log, f = 0, from = _from, to = _to, slot_n = takeover_settings.save_slot,
+         rec = { inputs = { p1 = {}, p2 = {} }, state = { p1 = {}, p2 = {} } } }
+  savestate.load(savestate.create(LOG_DIR .. _name .. ".fs"))
+  emu.speedmode("turbo")
+end
+
+local function finish_import()
+  local _p = slot_paths(tk.slot_n)
+  local _name = string.format("match_%s_sa%s_%s_sa%s_%d-%d", P1.char_str or "?", tostring(P1.selected_sa or "?"),
+    P2.char_str or "?", tostring(P2.selected_sa or "?"), tk.from, tk.to)
+  write_object_to_json_file({ name = _name, savestate_path = _p.fs }, _p.meta)
+  write_object_to_json_file(tk.rec.inputs, _p.inputs)
+  write_object_to_json_file(tk.rec.state, _p.state)
+  if load_missions_from_files then load_missions_from_files() end
+  refresh_slot_names()
+  takeover_settings.slot = tk.slot_n
+  takeover_settings.start_frame, takeover_settings.take_at = 0, 0
+  takeover_settings.save_slot = first_empty_slot(tk.slot_n) or takeover_settings.save_slot
+  save_settings()
+  local _text = string.format("Imported %d frames (%d-%d s) into slot %d", tk.to - tk.from,
+    math.floor(tk.from / 60), math.floor(tk.to / 60), tk.slot_n)
+  if tk.desync then
+    show_import_message(string.format("%s, but the game left the log at frame %d", _text, tk.desync), c_red)
+  else
+    show_import_message(_text, c_green)
+  end
+  tk = nil
+  emu.speedmode("normal")
+end
+
+-- one frame of an import: play the log; from tk.from, record like Match Recording
+function import_frame(_input)
+  -- the menu freezes the game; when it closes, start over from the log's savestate (which also puts back
+  -- the game's own freeze byte)
+  if is_menu_open then tk.menu_open = true return end
+  local _log = tk.log
+  if tk.menu_open then
+    tk.menu_open = false
+    tk.f, tk.desync = 0, nil
+    tk.rec = { inputs = { p1 = {}, p2 = {} }, state = { p1 = {}, p2 = {} } }
+    savestate.load(savestate.create(LOG_DIR .. _log.name .. ".fs"))
+  end
+  if _log.checks[tk.f] and not tk.desync and log_checksum() ~= _log.checks[tk.f] then tk.desync = tk.f end
+  if tk.f >= tk.to then finish_import() return end
+  apply_log_frame(_input, _log, tk.f + 1)
+  if tk.f == tk.from then
+    savestate.save(savestate.create(slot_paths(tk.slot_n).fs))
+  end
+  if tk.f >= tk.from then
+    table.insert(tk.rec.state.p1, player_state(P1))
+    table.insert(tk.rec.state.p2, player_state(P2))
+    table.insert(tk.rec.inputs.p1, held_names(_input, P1))
+    table.insert(tk.rec.inputs.p2, held_names(_input, P2))
+  end
+  tk.f = tk.f + 1
+end
+
 -- ---------------------------------------------------------------- drawing
-local c_white, c_yellow, c_green, c_red, c_grey = 0xFFFFFFFF, 0xFFE040FF, 0x40FF40FF, 0xFF4040FF, 0xB0B0B0FF
 
 local function original(_side, _frame, _field)
   local _st = tk.slot.state[_side == 1 and "p1" or "p2"]
@@ -356,7 +524,20 @@ local function original(_side, _frame, _field)
 end
 
 function takeover_draw()
+  if pending_load then
+    local _load = pending_load
+    pending_load = nil
+    if tk or _load == takeover_start then _load() end
+  end
+  if import_message and import_message_timer > 0 then
+    import_message_timer = import_message_timer - 1
+    gui.text(8, 40, import_message, import_message_color)
+  end
   if tk == nil then return end
+  if tk.mode == "import" then
+    gui.text(8, 40, string.format("Importing %s: frame %d of %d (recording from %d)", tk.log.name, tk.f, tk.to, tk.from), c_white)
+    return
+  end
   local _x, _y = 8, 40
   local _you = player_objects[tk.side]
   gui.text(_x, _y, string.format("TAKEOVER  %s   You: P%d %s", takeover_slot_names[takeover_settings.slot] or "",
@@ -434,7 +615,19 @@ function takeover_menu_entries()
     return string.format("LP: Save the recording up to frame %d plus your try from there", tk.try.from)
   end
 
-  return { _slot, _side, _start_frame, _take_at, _start, _stop, _save_slot, _save }
+  local _from = integer_menu_item("Import From (s)", takeover_settings, "import_from", 0, 3600, false, 0, 4)
+  _from.legend = function()
+    local _name = latest_log_name()
+    return _name and ("Start of the stretch to import from " .. _name) or "No replay log yet (fc_replay_logger)"
+  end
+  local _to = integer_menu_item("Import To (s)", takeover_settings, "import_to", 0, 3600, false, 0, 4)
+  _to.legend = function() return "End of the stretch, in seconds into the log (0: to the end of the log)" end
+  local _import = button_menu_item("Import Replay Log", close_menu_and(takeover_import_log))
+  _import.legend = function()
+    return string.format("LP: Import the stretch into slot %d (Save Take To)", takeover_settings.save_slot)
+  end
+
+  return { _slot, _side, _start_frame, _take_at, _start, _stop, _save_slot, _save, _from, _to, _import }
 end
 
 load_settings()
