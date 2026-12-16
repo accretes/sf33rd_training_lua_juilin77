@@ -7,7 +7,7 @@ The Trials tab brings the Trial Mode of *Street Fighter III: 3rd Strike Online E
 |---|---|---|
 | Parry | 10 | The dummy plays the 360 trial recording; parry it. Trials 8 and 9 let you block the first hit (8 needs a red parry). |
 | Combo | 95 (5 per character) | The 360 demo of the combo plays first, which also teaches the script the target hit count. Then do the combo yourself. |
-| Handicap | 5 | Not supported yet (they need a CPU match). |
+| Handicap | 5 | A one-round fight against the game's CPU on hard or expert, starting with reduced life (75% down to none). Knock the CPU out to clear it. |
 
 ## Using it
 1. Run `sf33rd_training.lua` as usual and start a match.
@@ -92,7 +92,8 @@ handicap table (5 entries in its executable: player, CPU, stage, difficulty, hea
   life" (as on the 360: Akuma can fight, and the first hit taken knocks him out).
 - Super Arts as on the 360: player I, CPU II. The round timer runs (the other trials freeze it).
 
-Knock the CPU out to clear the trial; being knocked out or a time over fails it.
+Knock the CPU out to clear the trial; being knocked out or a time over fails it. Stop Trial (or switching
+to a parry or combo trial) hands P2 back to the player and puts the difficulty back.
 
 ## FBNeo demo fixes
 The 360 demos play as recorded, except the trials in `data/sfiii3nr1/trials_demo_fixes.lua`, which
