@@ -901,7 +901,7 @@ function read_player_vars(_player_obj)
       -- src/frame_advantage.lua), so: 2f if this window started from an SA
       -- hit/block, 3f otherwise
       local _opponent = player_objects[3 - _player_obj.id]
-      _parry_object.reference_line_offset = (_opponent and _opponent.superfreeze_decount > 0) and 2 or 3
+      _parry_object.reference_line_offset = (_opponent and (_opponent.superfreeze_decount or 0) > 0) and 2 or 3
       log(_player_obj.prefix, "parry_training_".._parry_object.name, "armed")
     end
 
