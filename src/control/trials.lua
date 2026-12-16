@@ -84,7 +84,7 @@ local solve_all = nil         -- { results = {}, next = n } while solving every 
 -- when the script loads, without the menu. The file is removed once read.
 local open_trial = nil
 -- Developer hook: saved/trials/check_demos plays every combo trial's demo in turbo and writes
--- saved/trials/demo_check.txt (did the combo land in one piece, do its moves match the notation).
+-- saved/trials/demo_check_<offset>.txt (did the combo land in one piece, do its moves match the notation).
 -- It also re-learns every combo reference. The file is removed once read.
 local check_demos = nil
 local start_solve             -- defined with the solver below
@@ -1208,7 +1208,7 @@ function trials_before_frame(_input)
         for _, _c in ipairs(trials_data.combo) do
           if check_demos.original and check_demos.original[_c.id] then _c.p1 = check_demos.original[_c.id] end
         end
-        print("Trials: demo check done, see saved/trials/demo_check.txt")
+        print(string.format("Trials: demo check done, see saved/trials/demo_check_%d.txt", check_demos.offset or 0))
         check_demos = nil
         emu.speedmode("normal")
       else

@@ -14,8 +14,8 @@ The Trials tab brings the Trial Mode of *Street Fighter III: 3rd Strike Online E
 2. Open the menu (Start) and go to the **Trials** tab. Pick a category, trial (and character for combos), then **Start**.
 3. The first time a trial is opened, the characters and Super Arts are picked automatically and the
    start of the round is saved to `saved/trials/`. After that the trial loads instantly.
-4. Set **Marathon** to Yes to go straight to the next trial after each clear (Parry 1 to 10, or every
-   character's combos in order). A failed attempt retries the same trial; the bar at the top shows
+4. Set **Marathon** to Yes to go straight to the next trial after each clear (Parry 1 to 10, every
+   character's combos in order, or Handicap 1 to 5). A failed attempt retries the same trial; the bar at the top shows
    the run so far, and a summary appears at the end of the category.
 5. **Parry Helper** shows Juilin's parry gauge for the parry you're inputting, above your character
    (off by default). **Show Solution** shows the parry inputs for each hit of a parry trial as arrows
@@ -40,8 +40,11 @@ The Trials tab brings the Trial Mode of *Street Fighter III: 3rd Strike Online E
 
 Recordings are played frame for frame from the first frame of the round where players can move,
 which is where the 360 recordings start, so the timing matches the original.
-The dummy features (pose, blocking, counter-attack, tech throws) and the life/meter rules are off while a trial runs.
-Turn on *Special Training > Parry* if you want the parry timing gauges during parry trials.
+While a trial runs, the dummy features (pose, blocking, counter-attack, tech throws, fast wake-up), the
+character swap and the life/meter rules are off. Coin belongs to the trial, so it doesn't start or play the
+dummy recorder, and Replay Match is skipped.
+Juilin's *Special Training > Parry* gauge is hidden during trials; turn on **Parry Helper** in the Trials tab
+for a parry gauge during parry trials.
 
 ## Trial data
 - `data/sfiii3nr1/trials_3soe.lua`: the trials' setups, demo recordings and combo notation. It holds no
