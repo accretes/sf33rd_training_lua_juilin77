@@ -381,9 +381,14 @@ local function begin_after_setup()
   end
 end
 
+local restore_handicap   -- defined with the handicap trials below
+
 function trials_start(_demo, _from_menu)
   local _t, _kind = trials_selected()
   if _t == nil then return end
+  -- the dummy recorder is not used in trials (Coin restarts them): stop any recording or replay
+  if set_recording_state then set_recording_state({}, 1) end
+  if trial_kind == "handicap" and _kind ~= "handicap" and trial_mode ~= "off" then restore_handicap() end
   if _from_menu then
     marathon = nil
     if trials_settings.marathon and not _demo then
@@ -402,6 +407,7 @@ function trials_start(_demo, _from_menu)
 end
 
 function trials_stop()
+  if trial_kind == "handicap" and trial_mode ~= "off" then restore_handicap() end
   if trial_mode == "select" or trial_mode == "prepare" or trial_mode == "solve" then emu.speedmode("normal") end
   solve = nil
   loading_setup = false
@@ -1119,10 +1125,25 @@ local function handicap_life(_addr)
   return _v
 end
 
+-- the match's own values before the trial changed them, written back by Stop Trial
+local handicap_original = nil
+
+restore_handicap = function()
+  if handicap_original and is_in_match then
+    memory.writebyte(HANDICAP.p2_human, handicap_original.p2_human)
+    for _i, _a in ipairs(HANDICAP.difficulty) do memory.writebyte(_a, handicap_original.difficulty[_i]) end
+  end
+  handicap_original = nil
+end
+
 local function update_handicap(_input)
   attempt.frame = attempt.frame + 1
   -- the setup is written over the first frames of the round (the savestate holds a versus match)
   if attempt.frame <= 8 then
+    if attempt.frame == 1 and handicap_original == nil then
+      handicap_original = { p2_human = memory.readbyte(HANDICAP.p2_human), difficulty = {} }
+      for _i, _a in ipairs(HANDICAP.difficulty) do handicap_original.difficulty[_i] = memory.readbyte(_a) end
+    end
     memory.writebyte(HANDICAP.p2_human, 0)
     for _, _a in ipairs(HANDICAP.difficulty) do memory.writebyte(_a, trial.cpu_difficulty or 7) end
     memory.writebyte(HANDICAP.p1_life, trial.life or 160)

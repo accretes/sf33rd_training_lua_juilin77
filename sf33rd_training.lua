@@ -1037,8 +1037,9 @@ function before_frame()
     update_counter_attack(_input, player, dummy, training_settings.counter_attack_stick, training_settings.counter_attack_button)
   end
 
-  -- recording
-  update_recording(_input)
+  -- recording (not during trials: Coin restarts the trial there, and its taps would also
+  -- drive the dummy recorder, which can record over the current slot)
+  if not trials_is_active() then update_recording(_input) end
   update_mission_recording(_input)
 
   update_superfreeze_sync()
@@ -1046,7 +1047,13 @@ function before_frame()
   process_pending_input_sequence(player_objects[1], _input)
   process_pending_input_sequence(player_objects[2], _input)
 
-  mission_replay_trigger_update()
+  -- Replay Match loads its own savestate, which would fight the trial's
+  if trials_is_active() then
+    mission_replay_trigger = false
+    mission_replay_active = false
+  else
+    mission_replay_trigger_update()
+  end
 
   update_pattern_replay_before_frame()
 
