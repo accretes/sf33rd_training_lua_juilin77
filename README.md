@@ -1,6 +1,6 @@
 # 3rd_training_lua
 
-> **This branch (work in progress):** adds a **Takeover** tab. It plays a recorded match (a Match Recording slot, e.g. from a Fightcade replay) and lets you take over either side at any frame. See [docs/takeover.md](docs/takeover.md). Everything else is Juilin77's training script as on `master`.
+> **This branch (work in progress):** adds a **Takeover** tab. It plays a recorded match (a Match Recording slot, e.g. from a Fightcade replay) and lets you take over either side at any frame. See [docs/takeover.md](docs/takeover.md). Whole Fightcade replays can be logged for it with [replay_logger](replay_logger/README.md). Everything else is Juilin77's training script as on `master`.
 
 Training mode for Street Fighter III 3rd Strike (Japan 990512), on Fightcade v2.0.91
 

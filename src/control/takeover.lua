@@ -21,12 +21,11 @@
 -- point, then your inputs and the opponent's from there on, in the same format as Match Recording (so
 -- it can be taken over again, replayed with Replay Match, or refined take after take).
 --
--- Import Replay Log turns a stretch of a whole-replay log (fc_replay_logger, next to this script's
--- folder) into a slot: it plays the log from its start in turbo and records the stretch the way Match
+-- Import Replay Log turns a stretch of a whole-replay log (replay_logger/ in this repository) into a slot: it plays the log from its start in turbo and records the stretch the way Match
 -- Recording does, into the Save Take To slot.
 
 local MATCH_DIR = "saved/recording_matches/"
-local LOG_DIR = "../fc_replay_logger/logs/"  -- where fc_replay_logger saves its logs
+local LOG_DIR = "replay_logger/logs/"  -- where replay_logger/replay_logger.lua saves its logs
 local SETTINGS_PATH = "saved/takeover_settings.json"
 local SLOT_COUNT = 10
 local LEAD_IN = 60                -- frames of the recording shown before the takeover point on a retry
@@ -386,7 +385,7 @@ function takeover_save_take()
 end
 
 -- ---------------------------------------------------------------- importing a replay log
--- Log format: see fc_replay_logger/replay_logger.lua. One hex mask per frame (bit n = key n+1 of the
+-- Log format: see replay_logger/replay_logger.lua. One hex mask per frame (bit n = key n+1 of the
 -- "keys" line), run-length coded as "<mask>*<count>", plus "c <frame> <checksum>" sync checks.
 import_message, import_message_timer, import_message_color = nil, 0, 0xFFFFFFFF
 
@@ -618,7 +617,7 @@ function takeover_menu_entries()
   local _from = integer_menu_item("Import From (s)", takeover_settings, "import_from", 0, 3600, false, 0, 4)
   _from.legend = function()
     local _name = latest_log_name()
-    return _name and ("Start of the stretch to import from " .. _name) or "No replay log yet (fc_replay_logger)"
+    return _name and ("Start of the stretch to import from " .. _name) or "No replay log yet (log a replay with replay_logger/replay_logger.lua)"
   end
   local _to = integer_menu_item("Import To (s)", takeover_settings, "import_to", 0, 3600, false, 0, 4)
   _to.legend = function() return "End of the stretch, in seconds into the log (0: to the end of the log)" end

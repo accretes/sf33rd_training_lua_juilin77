@@ -17,3 +17,5 @@ MODULARIZATION_PLAN.md
 AGENTS.md
 RELEASE.md
 .codex/
+replay_logger/logs/*
+!replay_logger/logs/.gitkeep

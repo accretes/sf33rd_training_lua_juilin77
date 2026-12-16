@@ -41,9 +41,9 @@ the same frame, so you can see whether you did better than the player in the rep
 ## Importing a Whole Replay
 
 Instead of cutting a segment with Alt+5, you can import a stretch of a whole replay logged with
-`fc_replay_logger` (a separate script that saves every input of a Fightcade replay while you watch it).
-The Takeover tab looks for its logs in `../fc_replay_logger/logs/`, a folder next to this script's
-folder, and uses the most recent one (or the one named in `logs/play.txt`).
+[`replay_logger/replay_logger.lua`](../replay_logger/README.md), a separate script that saves every
+input of a Fightcade replay while you watch it. The Takeover tab uses the most recent log in
+`replay_logger/logs/` (or the one named in `replay_logger/logs/play.txt`).
 
 1. Set **Import From (s)** and **Import To (s)** to the stretch you want, in seconds into the log
    (Import To 0: to the end of the log).
