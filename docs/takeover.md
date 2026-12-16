@@ -3,6 +3,9 @@
 Play back a recorded match and take over one side at any moment, while the other side keeps playing
 exactly what was recorded. Retry from the same moment as often as you like.
 
+> **Work in progress.** Taking over by pressing a button and **Save My Take** from the menu haven't been
+> tested in FBNeo yet (only through the developer hooks below).
+
 The recordings are Match Recording slots (see [Recording](recording.md#match-recording)): cut a segment
 from any Fightcade replay with **Alt+5** and it can be taken over here.
 
@@ -50,8 +53,10 @@ the same frame, so you can see whether you did better than the player in the rep
 
 ## Notes
 
-- Training features that change the game (life and meter refill, the dummy's blocking and counter
-  attacks, Infinite Time) are off during a takeover, so the match plays out as it was recorded.
+- Training features that change the game are off during a takeover, so the match plays out as it was
+  recorded: life and meter refill, Infinite Time, the dummy's pose, blocking, counter attacks, tech throws
+  and fast wake-up, the character swap and the automatic character select. Coin belongs to the takeover,
+  so it doesn't start or play the dummy recorder, and Replay Match is skipped.
 - If playback ever leaves the recording (the players' positions differ from what was recorded while both
   sides still play it), a red line says from which frame.
 - The Takeover tab lives in `src/control/takeover.lua` and is optional: without that file the script
